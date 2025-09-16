@@ -1,0 +1,583 @@
+"use client";
+
+import { useState, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { 
+  Select, 
+  SelectContent, 
+  SelectItem, 
+  SelectTrigger, 
+  SelectValue 
+} from "@/components/ui/select";
+import { 
+  Play, 
+  Download, 
+  Plus, 
+  Trash2, 
+  Edit3, 
+  Code, 
+  Database,
+  Server
+} from "lucide-react";
+
+// Types
+type ComponentType = "button" | "text" | "input" | "image" | "card";
+type BackendEndpoint = {
+  id: string;
+  method: "GET" | "POST" | "PUT" | "DELETE";
+  path: string;
+  description: string;
+};
+
+type Component = {
+  id: string;
+  type: ComponentType;
+  content: string;
+  styles: {
+    backgroundColor?: string;
+    color?: string;
+    padding?: string;
+    margin?: string;
+  };
+};
+
+export default function AIWebsiteBuilder() {
+  // State for frontend builder
+  const [components, setComponents] = useState<Component[]>([]);
+  const [selectedComponent, setSelectedComponent] = useState<Component | null>(null);
+  const [draggedType, setDraggedType] = useState<ComponentType | null>(null);
+  
+  // State for backend builder
+  const [endpoints, setEndpoints] = useState<BackendEndpoint[]>([
+    { id: "1", method: "GET", path: "/api/users", description: "Get all users" },
+    { id: "2", method: "POST", path: "/api/users", description: "Create new user" }
+  ]);
+  const [newEndpoint, setNewEndpoint] = useState<Omit<BackendEndpoint, "id">>({
+    method: "GET",
+    path: "",
+    description: ""
+  });
+  
+  // State for code generation
+  const [activeTab, setActiveTab] = useState<"frontend" | "backend">("frontend");
+  const [generatedCode, setGeneratedCode] = useState("");
+  
+  // Refs
+  const canvasRef = useRef<HTMLDivElement>(null);
+
+  // Handle drag start
+  const handleDragStart = (type: ComponentType) => {
+    setDraggedType(type);
+  };
+
+  // Handle drop on canvas
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (!draggedType || !canvasRef.current) return;
+
+    const rect = canvasRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    const newComponent: Component = {
+      id: Date.now().toString(),
+      type: draggedType,
+      content: getDefaultContent(draggedType),
+      styles: {
+        backgroundColor: "#ffffff",
+        color: "#000000",
+        padding: "10px",
+        margin: "5px"
+      }
+    };
+
+    setComponents([...components, newComponent]);
+    setDraggedType(null);
+  };
+
+  // Get default content for component type
+  const getDefaultContent = (type: ComponentType): string => {
+    switch (type) {
+      case "button": return "Click me";
+      case "text": return "Sample text";
+      case "input": return "";
+      case "image": return "Image placeholder";
+      case "card": return "Card content";
+      default: return "";
+    }
+  };
+
+  // Handle drag over
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+  };
+
+  // Select a component
+  const selectComponent = (component: Component) => {
+    setSelectedComponent(component);
+  };
+
+  // Update component content
+  const updateComponentContent = (content: string) => {
+    if (!selectedComponent) return;
+    
+    const updatedComponents = components.map(comp => 
+      comp.id === selectedComponent.id ? { ...comp, content } : comp
+    );
+    
+    setComponents(updatedComponents);
+    setSelectedComponent({ ...selectedComponent, content });
+  };
+
+  // Update component styles
+  const updateComponentStyles = (styles: Partial<Component["styles"]>) => {
+    if (!selectedComponent) return;
+    
+    const updatedStyles = { ...selectedComponent.styles, ...styles };
+    const updatedComponents = components.map(comp => 
+      comp.id === selectedComponent.id ? { ...comp, styles: updatedStyles } : comp
+    );
+    
+    setComponents(updatedComponents);
+    setSelectedComponent({ ...selectedComponent, styles: updatedStyles });
+  };
+
+  // Delete component
+  const deleteComponent = () => {
+    if (!selectedComponent) return;
+    
+    setComponents(components.filter(comp => comp.id !== selectedComponent.id));
+    setSelectedComponent(null);
+  };
+
+  // Add new backend endpoint
+  const addEndpoint = () => {
+    if (!newEndpoint.path || !newEndpoint.description) return;
+    
+    const endpoint: BackendEndpoint = {
+      ...newEndpoint,
+      id: Date.now().toString()
+    };
+    
+    setEndpoints([...endpoints, endpoint]);
+    setNewEndpoint({
+      method: "GET",
+      path: "",
+      description: ""
+    });
+  };
+
+  // Delete backend endpoint
+  const deleteEndpoint = (id: string) => {
+    setEndpoints(endpoints.filter(ep => ep.id !== id));
+  };
+
+  // Generate frontend code
+  const generateFrontendCode = () => {
+    let code = `// Generated React Component\n`;
+    code += `import { useState } from "react";\n\n`;
+    code += `export default function GeneratedApp() {\n`;
+    code += `  return (\n`;
+    code += `    <div className="p-4">\n`;
+    
+    components.forEach(comp => {
+      code += `      <div \n`;
+      code += `        className="inline-block"\n`;
+      code += `        style={{\n`;
+      code += `          backgroundColor: "${comp.styles.backgroundColor}",\n`;
+      code += `          color: "${comp.styles.color}",\n`;
+      code += `          padding: "${comp.styles.padding}",\n`;
+      code += `          margin: "${comp.styles.margin}"\n`;
+      code += `        }}\n`;
+      code += `      >\n`;
+      
+      switch (comp.type) {
+        case "button":
+          code += `        <button>{${JSON.stringify(comp.content)}}</button>\n`;
+          break;
+        case "text":
+          code += `        <p>{${JSON.stringify(comp.content)}}</p>\n`;
+          break;
+        case "input":
+          code += `        <input placeholder={${JSON.stringify(comp.content)}} />\n`;
+          break;
+        case "image":
+          code += `        <div className="bg-gray-200 border-2 border-dashed rounded-xl w-16 h-16" />\n`;
+          break;
+        case "card":
+          code += `        <div className="border rounded p-2">\n`;
+          code += `          <p>{${JSON.stringify(comp.content)}}</p>\n`;
+          code += `        </div>\n`;
+          break;
+      }
+      
+      code += `      </div>\n`;
+    });
+    
+    code += `    </div>\n`;
+    code += `  );\n`;
+    code += `}\n`;
+    
+    setGeneratedCode(code);
+    setActiveTab("frontend");
+  };
+
+  // Generate backend code
+  const generateBackendCode = () => {
+    let code = `// Generated Backend Logic\n\n`;
+    
+    endpoints.forEach(ep => {
+      code += `// ${ep.description}\n`;
+      code += `${ep.method} ${ep.path} {\n`;
+      code += `  // Implementation goes here\n`;
+      code += `  // Example:\n`;
+      
+      if (ep.method === "GET") {
+        code += `  // return res.status(200).json(data);\n`;
+      } else if (ep.method === "POST") {
+        code += `  // const data = req.body;\n`;
+        code += `  // return res.status(201).json({ message: "Created" });\n`;
+      } else if (ep.method === "PUT") {
+        code += `  // const data = req.body;\n`;
+        code += `  // return res.status(200).json({ message: "Updated" });\n`;
+      } else if (ep.method === "DELETE") {
+        code += `  // return res.status(204).send();\n`;
+      }
+      
+      code += `}\n\n`;
+    });
+    
+    setGeneratedCode(code);
+    setActiveTab("backend");
+  };
+
+  // Copy code to clipboard
+  const copyToClipboard = () => {
+    navigator.clipboard.writeText(generatedCode);
+  };
+
+  // Download code as file
+  const downloadCode = () => {
+    const blob = new Blob([generatedCode], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = activeTab === "frontend" ? "frontend-component.tsx" : "backend-logic.js";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="min-h-screen bg-gray-50 p-4 md:p-8">
+      <header className="mb-8 text-center">
+        <h1 className="text-3xl font-bold text-gray-800">AI-Powered Website Builder</h1>
+        <p className="text-gray-600">Design, generate, and understand your web application</p>
+      </header>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Component Palette */}
+        <div className="lg:col-span-1 space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Edit3 className="w-5 h-5" />
+                Component Palette
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                {(["button", "text", "input", "image", "card"] as ComponentType[]).map((type) => (
+                  <div
+                    key={type}
+                    draggable
+                    onDragStart={() => handleDragStart(type)}
+                    className="p-4 bg-white border rounded-lg cursor-move hover:bg-gray-50 transition-colors flex flex-col items-center"
+                  >
+                    <div className="bg-gray-200 border-2 border-dashed rounded-xl w-16 h-16 mb-2" />
+                    <span className="capitalize text-sm font-medium">{type}</span>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Properties Panel */}
+          {selectedComponent && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between">
+                  <span className="flex items-center gap-2">
+                    <Edit3 className="w-5 h-5" />
+                    Properties
+                  </span>
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    onClick={deleteComponent}
+                    className="text-red-500 hover:text-red-700"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div>
+                  <Label htmlFor="content">Content</Label>
+                  <Input
+                    id="content"
+                    value={selectedComponent.content}
+                    onChange={(e) => updateComponentContent(e.target.value)}
+                  />
+                </div>
+                
+                <div>
+                  <Label>Background Color</Label>
+                  <div className="flex gap-2">
+                    {["#ffffff", "#f0f0f0", "#e0e0e0", "#4f46e5"].map((color) => (
+                      <button
+                        key={color}
+                        className="w-8 h-8 rounded-full border"
+                        style={{ backgroundColor: color }}
+                        onClick={() => updateComponentStyles({ backgroundColor: color })}
+                      />
+                    ))}
+                  </div>
+                </div>
+                
+                <div>
+                  <Label>Text Color</Label>
+                  <div className="flex gap-2">
+                    {["#000000", "#333333", "#666666", "#ffffff"].map((color) => (
+                      <button
+                        key={color}
+                        className="w-8 h-8 rounded-full border"
+                        style={{ backgroundColor: color }}
+                        onClick={() => updateComponentStyles({ color })}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Backend Logic */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Server className="w-5 h-5" />
+                Backend Logic
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label>Method</Label>
+                <Select 
+                  value={newEndpoint.method} 
+                  onValueChange={(value: "GET" | "POST" | "PUT" | "DELETE") => 
+                    setNewEndpoint({...newEndpoint, method: value})
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="GET">GET</SelectItem>
+                    <SelectItem value="POST">POST</SelectItem>
+                    <SelectItem value="PUT">PUT</SelectItem>
+                    <SelectItem value="DELETE">DELETE</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              
+              <div>
+                <Label htmlFor="path">Path</Label>
+                <Input
+                  id="path"
+                  placeholder="/api/resource"
+                  value={newEndpoint.path}
+                  onChange={(e) => setNewEndpoint({...newEndpoint, path: e.target.value})}
+                />
+              </div>
+              
+              <div>
+                <Label htmlFor="description">Description</Label>
+                <Textarea
+                  id="description"
+                  placeholder="What does this endpoint do?"
+                  value={newEndpoint.description}
+                  onChange={(e) => setNewEndpoint({...newEndpoint, description: e.target.value})}
+                />
+              </div>
+              
+              <Button onClick={addEndpoint} className="w-full">
+                <Plus className="w-4 h-4 mr-2" />
+                Add Endpoint
+              </Button>
+              
+              <div className="mt-4 space-y-2">
+                <h3 className="font-medium">Defined Endpoints</h3>
+                {endpoints.map((ep) => (
+                  <div key={ep.id} className="flex items-center justify-between p-2 bg-gray-100 rounded">
+                    <div>
+                      <span className={`px-2 py-1 rounded text-xs font-medium ${
+                        ep.method === "GET" ? "bg-green-100 text-green-800" :
+                        ep.method === "POST" ? "bg-blue-100 text-blue-800" :
+                        ep.method === "PUT" ? "bg-yellow-100 text-yellow-800" :
+                        "bg-red-100 text-red-800"
+                      }`}>
+                        {ep.method}
+                      </span>
+                      <span className="ml-2 text-sm">{ep.path}</span>
+                    </div>
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => deleteEndpoint(ep.id)}
+                      className="text-red-500 hover:text-red-700"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Canvas and Code Area */}
+        <div className="lg:col-span-2 space-y-6">
+          {/* Canvas */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Play className="w-5 h-5" />
+                Design Canvas
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div
+                ref={canvasRef}
+                onDrop={handleDrop}
+                onDragOver={handleDragOver}
+                className="min-h-[400px] bg-white border-2 border-dashed rounded-lg p-4 relative"
+              >
+                {components.length === 0 ? (
+                  <div className="absolute inset-0 flex items-center justify-center text-gray-400">
+                    Drag components here to start building
+                  </div>
+                ) : (
+                  <div className="relative min-h-full">
+                    {components.map((comp) => (
+                      <div
+                        key={comp.id}
+                        onClick={() => selectComponent(comp)}
+                        className={`absolute cursor-pointer border-2 ${
+                          selectedComponent?.id === comp.id 
+                            ? "border-blue-500" 
+                            : "border-transparent hover:border-gray-300"
+                        }`}
+                        style={{
+                          left: "10px",
+                          top: `${components.indexOf(comp) * 80 + 10}px`,
+                          ...comp.styles
+                        }}
+                      >
+                        {comp.type === "button" && (
+                          <button className="px-4 py-2 bg-blue-500 text-white rounded">
+                            {comp.content}
+                          </button>
+                        )}
+                        {comp.type === "text" && <p>{comp.content}</p>}
+                        {comp.type === "input" && (
+                          <input 
+                            type="text" 
+                            placeholder={comp.content} 
+                            className="px-3 py-2 border rounded"
+                          />
+                        )}
+                        {comp.type === "image" && (
+                          <div className="bg-gray-200 border-2 border-dashed rounded-xl w-16 h-16" />
+                        )}
+                        {comp.type === "card" && (
+                          <div className="border rounded p-4 w-64">
+                            <p>{comp.content}</p>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Code Generation */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Code className="w-5 h-5" />
+                  Generated Code
+                </div>
+                <div className="flex gap-2">
+                  <Button 
+                    variant={activeTab === "frontend" ? "default" : "outline"}
+                    onClick={generateFrontendCode}
+                  >
+                    <Play className="w-4 h-4 mr-2" />
+                    Generate Frontend
+                  </Button>
+                  <Button 
+                    variant={activeTab === "backend" ? "default" : "outline"}
+                    onClick={generateBackendCode}
+                  >
+                    <Database className="w-4 h-4 mr-2" />
+                    Generate Backend
+                  </Button>
+                </div>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="flex justify-between items-center mb-2">
+                <div className="flex gap-2">
+                  <Button 
+                    variant={activeTab === "frontend" ? "default" : "outline"}
+                    onClick={() => setActiveTab("frontend")}
+                  >
+                    Frontend
+                  </Button>
+                  <Button 
+                    variant={activeTab === "backend" ? "default" : "outline"}
+                    onClick={() => setActiveTab("backend")}
+                  >
+                    Backend
+                  </Button>
+                </div>
+                <div className="flex gap-2">
+                  <Button variant="outline" onClick={copyToClipboard}>
+                    Copy
+                  </Button>
+                  <Button onClick={downloadCode}>
+                    <Download className="w-4 h-4 mr-2" />
+                    Download
+                  </Button>
+                </div>
+              </div>
+              
+              <pre className="bg-gray-800 text-gray-100 p-4 rounded-lg overflow-auto max-h-60 text-sm">
+                {generatedCode || "// Generate code to see it here"}
+              </pre>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
